@@ -18,13 +18,24 @@ PROFILES = {
 }
 RESERVED = {"source", "take", "pose", "overlay", "raw"}
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key: " + key)
+        result[key] = value
+    return result
+
+
 def anchors_valid(data, frames=None):
+    if frames is not None and (type(frames) is not int or frames <= 0):
+        raise ValueError("frames must be a positive integer")
     if not isinstance(data, dict) or not data:
         raise ValueError("anchors must be a nonempty object")
     seen = set()
     for name, rows in data.items():
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,30}", name):
-            raise ValueError("invalid track ID: " + name)
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,30}", name):
+            raise ValueError("invalid track ID: " + repr(name))
         key = name.lower()
         if key in seen or key in RESERVED:
             raise ValueError("duplicate or reserved track ID: " + name)
@@ -83,7 +94,7 @@ def check(profiles, video=None, anchors=None, frames=None):
             record("video", False, str(exc))
     if anchors is not None:
         try:
-            data = json.loads(anchors.read_text(encoding="utf-8"))
+            data = json.loads(anchors.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
             record("anchors", True, anchors_valid(data, frames))
         except (OSError, ValueError, OverflowError) as exc:
             record("anchors", False, str(exc))
