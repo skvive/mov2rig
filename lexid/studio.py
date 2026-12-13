@@ -1,5 +1,6 @@
 """Minimal local Motion Studio review utility; no network or automatic exports."""
 import json
+import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
@@ -52,4 +53,7 @@ def main():
     root.mainloop()
 
 if __name__=="__main__":
+    if "--self-test" in sys.argv:
+        result=associate([[[10,20,100]],[[12,20,100]]],1)
+        raise SystemExit(0 if not result["review_required"] else 1)
     main()
