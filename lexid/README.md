@@ -45,3 +45,22 @@ python -m unittest discover -s tests -p 'test_lexid_*.py' -v
 Exit 0 means no flagged intervals, 2 means review required, 1 means input/output error. The report contains candidate anchors, frame count and issues. It is NOT directly a capture.py anchors file: inspect identities and gaps against the footage, then export the reviewed anchors object separately. The upstream capture interpolates missing anchors and holds endpoints, so do not automatically feed unresolved tracks into capture. No detection model, appearance-based re-identification or validated real-video accuracy is included. Constant-velocity prediction can fail under fast motion, full occlusion and camera motion. Expired tracks remain missing rather than being assigned new identities.
 
 v0.1.1 preflight additionally handles UTF-8 BOM, rejects duplicate JSON object keys and validates positive integer frame counts. The existing CI matrix now runs all LEXID tests.
+
+## v0.3.0-alpha: local video, rig and review adapters
+
+Install a compatible MediaPipe Tasks Python distribution and OpenCV in the local environment. Obtain an authorized Pose Landmarker .task model separately. The existing capture stage still requires its own float TFLite model or MediaPipe wheel. No weights or media are bundled.
+
+```sh
+python scripts/source.py input.mp4 take
+python -m lexid.detect take --model pose_landmarker.task --people 2 --appearance --out detection-review.json
+python -m lexid.capture_reviewed take reviewed-anchors.json --pose-model pose_landmark_full.tflite --approved-source-sha256 SHA_FROM_TAKE_JSON
+# Review overlay, gaps and corrections before running the existing solve and retarget commands.
+python -m lexid.rigmap bone-inventory.json --preset mixamo --out mapping-review.json
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P lexid/export_fbx.py -- reviewed.glb output.fbx
+python -m lexid.studio
+python -m lexid.mcp_server
+```
+
+The first normalized frame must show exactly the selected performers. The torso-length height estimate and optional clothing histogram are heuristics, not biometric identity recognition. The detector report must be reviewed before use: extract only corrected anchors into a separate JSON object. The capture wrapper requires first and last frame coverage and stops before motion solving. Review the generated overlay and gaps first. For VRM use an optional role-to-bone-name JSON map with --vrm-roles; for Rigify use a clean export rig, not the control rig. Inspect all bone mappings and export results manually. The studio is a lightweight JSON review GUI, not a 3D editor. The optional local MCP server requires the MCP Python SDK and a compatible stdio client; it is not a registered ChatGPT plugin. The Windows CI builds a review-only executable and smoke-tests its tracking function; it does not bundle Blender or pose models.
+
+Release hold: actual video inference, real character retargeting, FBX round-trip QA, GUI interaction, MCP client integration and packaging results must be verified separately. Do not redistribute upstream components commercially until permission is confirmed.
