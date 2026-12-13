@@ -1,6 +1,6 @@
 """Associate precomputed person detections into MOV2RIG anchor tracks.
 
-No detector or appearance re-identification is bundled. Review all ambiguous
+Optional local clothing color histograms assist within-clip association. Review all ambiguous
 and missing intervals before using anchors for pose capture.
 """
 import argparse
@@ -28,14 +28,18 @@ def associate(data, people, max_gap=5, gate=0.8, ambiguity=0.12):
         if not isinstance(frame, list) or len(frame) > 8:
             raise ValueError("expected at most eight detections per frame")
         for point in frame:
-            if not isinstance(point, list) or len(point) != 3 or any(
-                type(v) not in (float, int) or not math.isfinite(v) for v in point
+            if not isinstance(point, list) or len(point) not in (3,4) or any(
+                type(v) not in (float, int) or not math.isfinite(v) for v in point[:3]
             ) or point[2] < 32:
                 raise ValueError("invalid detection")
+            if len(point)==4 and (not isinstance(point[3],list) or len(point[3])!=24 or any(type(v) not in (int,float) or not math.isfinite(v) or v<0 for v in point[3]) or abs(sum(point[3])-1)>0.001):
+                raise ValueError("invalid appearance histogram")
     if len(data[0]) != people:
         raise ValueError("first frame must contain exactly the selected performers")
     ids = [chr(65+i) for i in range(people)]
-    tracks = {key: [[0, *point]] for key, point in zip(ids, sorted(data[0], key=lambda p: (p[0], p[1])))}
+    initial = dict(zip(ids, sorted(data[0], key=lambda p: (p[0], p[1]))))
+    tracks = {key: [[0, *point[:3]]] for key,point in initial.items()}
+    appearance = {key: point[3] for key,point in initial.items() if len(point)==4}
     issues = []
     if any(abs(a[0]-b[0]) < ambiguity*min(a[2],b[2])
            for a,b in zip(sorted(data[0]), sorted(data[0])[1:])):
@@ -55,9 +59,12 @@ def associate(data, people, max_gap=5, gate=0.8, ambiguity=0.12):
                 vx,vy = (x-ox)/(t-old), (y-oy)/(t-old)
             px,py = x+vx*dt,y+vy*dt
             row = []
-            for dx,dy,dh in detections:
+            for detection in detections:
+                dx,dy,dh = detection[:3]
                 distance = math.hypot(dx-px,dy-py)/h
                 score = distance + 0.35*abs(math.log(dh/h))
+                if score <= gate and key in appearance and len(detection)==4:
+                    score += 0.45 * sum(abs(a-b) for a,b in zip(appearance[key], detection[3])) / 2
                 row.append(score if score <= gate else None)
             costs.append(row)
 
@@ -76,13 +83,18 @@ def associate(data, people, max_gap=5, gate=0.8, ambiguity=0.12):
 
         ranked = best(0,0)
         score, assignment = ranked[0]
-        if len(ranked)>1 and ranked[1][0]-score <= ambiguity:
+        uncertain = len(ranked)>1 and ranked[1][0]-score <= ambiguity
+        if uncertain:
             issues.append({"frame": frame, "type": "ambiguous_assignment"})
         for key,j in zip(ids,assignment):
             if j < 0:
                 issues.append({"frame": frame, "type": "missing", "track": key})
             else:
-                tracks[key].append([frame,*detections[j]])
+                tracks[key].append([frame,*detections[j][:3]])
+                if not uncertain and len(detections[j])==4:
+                    feature = detections[j][3]
+                    previous = appearance.get(key,feature)
+                    appearance[key] = [0.9*a+0.1*b for a,b in zip(previous,feature)]
         unused = len(detections)-sum(j>=0 for j in assignment)
         if unused:
             issues.append({"frame": frame, "type": "unassigned_detections", "count": unused})
