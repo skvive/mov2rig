@@ -19,7 +19,7 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_lexid_*.py' -v
   windows-package:
-    needs: preflight
+    needs: [preflight, mesh-viewer]
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -27,8 +27,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: MotionStudio-MeshViewer-offline
+          path: viewer
       - run: python -m pip install "pyinstaller>=6.11,<7"
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --paths . --name MotionStudio-Review lexid/studio.py
+      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --paths . --add-data "viewer/MotionStudio-MeshViewer.html;." --name MotionStudio-Review lexid/studio.py
       - shell: pwsh
         run: |
           $p = Start-Process -FilePath "./dist/MotionStudio-Review.exe" -ArgumentList "--self-test" -Wait -PassThru
