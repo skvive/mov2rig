@@ -39,3 +39,70 @@ jobs:
           path: dist/MotionStudio-Review.exe
           retention-days: 14
           if-no-files-found: error
+  source-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git archive --format=zip --prefix=mov2rig/ HEAD > MOV2RIG-source.zip
+          sha256sum MOV2RIG-source.zip > MOV2RIG-source.sha256
+          git rev-parse HEAD > MOV2RIG-source.commit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOV2RIG-source-snapshot
+          path: |
+            MOV2RIG-source.zip
+            MOV2RIG-source.sha256
+            MOV2RIG-source.commit
+          retention-days: 14
+          if-no-files-found: error
+  mcp-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "mcp>=1.12,<2"
+      - run: PYTHONPATH=. python tests/mcp_stdio_smoke.py
+  real-video-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "numpy<2" "opencv-contrib-python==4.11.0.86" "mediapipe==0.10.21"
+      - run: |
+          curl --fail --location --retry 2 --max-time 120 https://mediapipe.dev/images/mobile/pose_segmentation.mp4 --output demo.mp4
+          curl --fail --location --retry 2 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task --output pose.task
+          PYTHONPATH=. python tests/real_video_smoke.py demo.mp4 pose.task --out inference-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-video-inference-report
+          path: inference-report.json
+          if-no-files-found: warn
+  blender-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+      - run: |
+          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/blender_roundtrip.py -- build fixture.glb
+          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P lexid/export_fbx.py -- fixture.glb fixture.fbx
+          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/blender_roundtrip.py -- verify fixture.fbx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-rig-roundtrip
+          path: |
+            fixture.glb
+            fixture.fbx
+          if-no-files-found: error
