@@ -47,13 +47,18 @@ def verify(path):
     a,b=action.frame_range
     if b-a<1:raise ValueError("animation too short")
     scene=bpy.context.scene
+    fps=scene.render.fps/scene.render.fps_base
+    expected=11/24
+    duration=(b-a)/fps
+    if abs(duration-expected)>1/fps+1e-6:
+        raise ValueError(f"FBX timing mismatch: {duration:.6f}s vs {expected:.6f}s")
     bone=rig.pose.bones.get("Hips")
     if bone is None:raise ValueError("missing Hips")
     scene.frame_set(round(a));m1=bone.matrix.copy()
     scene.frame_set(round(b));m2=bone.matrix.copy()
     change=max(abs(m1[i][j]-m2[i][j]) for i in range(4) for j in range(4))
     if change<0.01:raise ValueError("motion lost")
-    print(json.dumps({"fixture":"synthetic one-bone skinned mesh","armatures":len(rigs),"meshes":len(meshes),"action_range":[a,b],"matrix_change":change}))
+    print(json.dumps({"fixture":"synthetic one-bone skinned mesh","armatures":len(rigs),"meshes":len(meshes),"action_range":[a,b],"matrix_change":change,"fps":fps,"duration_seconds":duration,"expected_seconds":expected}))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
