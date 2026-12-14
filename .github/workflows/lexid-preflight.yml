@@ -113,3 +113,38 @@ jobs:
             fixture.glb
             fixture.fbx
           if-no-files-found: error
+  mesh-viewer:
+    needs: blender-roundtrip
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-rig-roundtrip
+          path: viewer-fixture
+      - run: |
+          npm install --no-save --package-lock=false --prefix "$RUNNER_TEMP/lexid-web" three@0.173.0 esbuild@0.25.0 playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/lexid-web/node_modules"
+          "$NODE_PATH/.bin/esbuild" lexid/mesh_viewer.js --bundle --platform=browser --minify --legal-comments=inline --outfile=mesh-viewer.bundle.js
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          license = (Path(os.environ["NODE_PATH"]) / "three" / "LICENSE").read_text()
+          bundle = "/* " + license + " */\n" + Path("mesh-viewer.bundle.js").read_text()
+          bundle = bundle.replace("</script", "<\\/script")
+          page = Path("lexid/mesh_viewer.html").read_text().replace("__BUNDLE__", bundle)
+          Path("MotionStudio-MeshViewer.html").write_text(page, encoding="utf-8")
+          PY
+          "$NODE_PATH/.bin/playwright" install --with-deps chromium
+          node tests/mesh_viewer_smoke.cjs MotionStudio-MeshViewer.html viewer-fixture/fixture.glb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotionStudio-MeshViewer-offline
+          path: |
+            MotionStudio-MeshViewer.html
+            viewer-smoke.png
+          if-no-files-found: error
