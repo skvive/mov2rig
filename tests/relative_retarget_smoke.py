@@ -20,7 +20,7 @@ class RelativeTests(unittest.TestCase):
             raw=b"abcd"
             src.write_bytes(struct.pack("<4sII",b"glTF",2,28+len(js)+len(raw))
                 +struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(raw),b"BIN\x00")+raw)
-            q=Rotation.from_euler("z",[0,10,20],degrees=True).as_quat()
+            q=Rotation.from_rotvec(np.deg2rad(np.array([[0,0,0],[0,0,10],[0,0,20]],dtype=float))).as_quat()
             data={k:np.c_[np.zeros((3,3)),q] for k in MAP}
             np.savez_compressed(motion,source="a"*64,rate="20",**data)
             apply(src,motion,out)
