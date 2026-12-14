@@ -1,6 +1,7 @@
 """Blender-only conversion of a reviewed animated GLB to a new FBX."""
 import argparse
 import sys
+import math
 from pathlib import Path
 import bpy
 
@@ -18,8 +19,19 @@ def main():
     if len(rigs)!=1:
         raise ValueError("one reviewed armature required")
     rig=rigs[0]
-    if not rig.animation_data or not (rig.animation_data.action or len(rig.animation_data.nla_tracks)):
-        raise ValueError("no rig animation found")
+    ad=rig.animation_data
+    if not ad or not ad.action:
+        raise ValueError("one active reviewed rig action required; select/bake a clip before export")
+    if any(not track.mute for track in ad.nla_tracks):
+        raise ValueError("active NLA tracks are ambiguous; bake one reviewed clip first")
+    start,end=map(float,ad.action.frame_range)
+    if not math.isfinite(start) or not math.isfinite(end) or end<=start:
+        raise ValueError("invalid action time range")
+    scene=bpy.context.scene
+    scene.frame_start=math.floor(start)
+    scene.frame_end=math.ceil(end)
+    scene.frame_set(scene.frame_start)
+    print(f"Export frame range {scene.frame_start}..{scene.frame_end} at {scene.render.fps/scene.render.fps_base:g} fps")
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.context.scene.objects:
         if o==rig or (o.type=="MESH" and o.find_armature()==rig):
