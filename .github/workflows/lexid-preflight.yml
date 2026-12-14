@@ -93,8 +93,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
+          blender -b --factory-startup --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
       - run: |
           blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/blender_roundtrip.py -- build fixture.glb
           blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P lexid/export_fbx.py -- fixture.glb fixture.fbx
