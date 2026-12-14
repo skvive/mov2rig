@@ -7,6 +7,7 @@ from pathlib import Path
 from lexid.tracking import associate
 from lexid.rigmap import candidate_map
 from lexid.preflight import unique_object
+from lexid.timeline import open_view
 
 def main():
     root=tk.Tk()
@@ -49,6 +50,15 @@ def main():
     ttk.Button(bar,text="Review detections",command=lambda:run("tracks")).pack(side="left",padx=4)
     ttk.Button(bar,text="Map bones",command=lambda:run("rig")).pack(side="left",padx=4)
     ttk.Button(bar,text="Save report",command=save).pack(side="left",padx=4)
+    def timeline():
+        path=filedialog.askopenfilename(filetypes=[("Skeleton JSON","*.json")])
+        if not path:return
+        try:
+            data=json.loads(Path(path).read_text(encoding="utf-8-sig"),object_pairs_hook=unique_object)
+            open_view(root,data)
+        except Exception as exc:
+            messagebox.showerror("Timeline failed",str(exc))
+    ttk.Button(frame,text="Open solved 3D skeleton timeline",command=timeline).pack(anchor="w",pady=6)
     output.pack(fill="both",expand=True)
     root.mainloop()
 
