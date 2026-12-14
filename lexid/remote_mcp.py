@@ -8,11 +8,15 @@ import os
 import time
 import uvicorn
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from lexid.tracking import associate
 from lexid.rigmap import candidate_map
 
-server=FastMCP("LEXID MOV2RIG QA",stateless_http=True,json_response=True)
+server=FastMCP("LEXID MOV2RIG QA",stateless_http=True,json_response=True,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*","localhost:*","lexid-mov2rig-qa.onrender.com"],
+        allowed_origins=["http://127.0.0.1:*","http://localhost:*","https://lexid-mov2rig-qa.onrender.com","https://chatgpt.com","https://chat.openai.com"]))
 
 @server.tool()
 def check_mobile_budget(triangles:int,bytes:int)->dict:
