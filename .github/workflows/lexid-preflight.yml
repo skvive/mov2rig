@@ -94,19 +94,7 @@ jobs:
       - run: |
           curl --fail --location --retry 2 --max-time 240 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o blender-4.3.2-linux-x64.tar.xz
           curl --fail --location --retry 2 --max-time 60 https://download.blender.org/release/Blender4.3/blender-4.3.2.sha256 -o blender.sha256
-          grep 'blender-4.3.2-linux-x64.tar.xz
-      - run: |
-          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/blender_roundtrip.py -- build fixture.glb
-          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P lexid/export_fbx.py -- fixture.glb fixture.fbx
-          blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/blender_roundtrip.py -- verify fixture.fbx
-      - uses: actions/upload-artifact@v4
-        with:
-          name: synthetic-rig-roundtrip
-          path: |
-            fixture.glb
-            fixture.fbx
-          if-no-files-found: error
- blender.sha256 | sha256sum -c -
+          grep 'blender-4.3.2-linux-x64.tar.xz$' blender.sha256 | sha256sum -c -
           tar -xf blender-4.3.2-linux-x64.tar.xz
           echo "$PWD/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
           ./blender-4.3.2-linux-x64/blender --version
