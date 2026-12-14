@@ -79,6 +79,7 @@ jobs:
       - run: |
           curl --fail --location --retry 2 --max-time 120 https://mediapipe.dev/images/mobile/pose_segmentation.mp4 --output demo.mp4
           curl --fail --location --retry 2 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task --output pose.task
+          PYTHONPATH=. python tests/relative_retarget_smoke.py
           PYTHONPATH=. python tests/real_video_smoke.py demo.mp4 pose.task --out inference-report.json --motion-out demo-solved.npz
       - uses: actions/upload-artifact@v4
         if: always()
